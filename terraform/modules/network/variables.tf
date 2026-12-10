@@ -36,3 +36,8 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+# Region comes from the root, so no AWS data source is needed to build endpoint names.
+variable "region" {
+  type = string
+}

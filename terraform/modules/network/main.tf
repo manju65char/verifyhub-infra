@@ -11,7 +11,6 @@ locals {
   nat_count    = var.nat_per_az ? local.az_count : 1
 }
 
-data "aws_region" "current" {}
 
 resource "aws_vpc" "this" {
   cidr_block           = var.vpc_cidr
@@ -116,7 +115,7 @@ resource "aws_route_table_association" "data" {
 # S3 gateway endpoint: S3 traffic from the app and data tiers stays inside AWS
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.this.id
-  service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
+  service_name      = "com.amazonaws.${var.region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = concat(aws_route_table.app[*].id, [aws_route_table.data.id])
   tags              = merge(var.tags, { Name = "${var.name}-s3" })
@@ -138,7 +137,7 @@ resource "aws_security_group" "endpoints" {
 resource "aws_vpc_endpoint" "interface" {
   for_each            = toset(var.interface_endpoints)
   vpc_id              = aws_vpc.this.id
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.${each.key}"
+  service_name        = "com.amazonaws.${var.region}.${each.key}"
   vpc_endpoint_type   = "Interface"
   subnet_ids          = aws_subnet.app[*].id
   security_group_ids  = [aws_security_group.endpoints.id]
