@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Purpose: produce a plan with no AWS account.
-# Copies the root and modules into build/, swaps in a provider with dummy credentials,
-# and plans the copy. The real files are never edited.
+# Copies the root and modules into build/, then replaces two files in the copy only:
+#   versions.tf  -> same provider pin, but no backend block (no state, no S3)
+#   providers.tf -> provider with dummy credentials and every AWS check skipped
+# The real files are never edited.
 # Proves: the configuration matches the AWS provider schema.
 # Does not prove: AWS accepts every value, or IAM policies evaluate as intended.
 set -euo pipefail
@@ -14,6 +16,19 @@ VARS="$PWD/terraform/envs/${ENV}.tfvars"
 rm -rf build/offline && mkdir -p build/offline
 cp -R terraform/root "$WORK"
 cp -R terraform/modules build/offline/modules
+
+cat > "$WORK/versions.tf" <<'VERS'
+terraform {
+  required_version = ">= 1.10.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.80"
+    }
+  }
+}
+VERS
 
 cat > "$WORK/providers.tf" <<'PROV'
 provider "aws" {
@@ -31,6 +46,7 @@ provider "aws" {
 }
 PROV
 
+# Ignore the developer's real AWS profile and credentials
 export AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_CONFIG_FILE=/dev/null
 unset AWS_PROFILE AWS_SESSION_TOKEN
 export AWS_ACCESS_KEY_ID=offline AWS_SECRET_ACCESS_KEY=offline AWS_REGION=ap-south-1

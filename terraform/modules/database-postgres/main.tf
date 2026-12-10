@@ -14,10 +14,12 @@ resource "aws_security_group" "db" {
   tags        = var.tags
 }
 
+# for_each keys come from the list index, so they are known at plan time.
+# The security group IDs themselves may be unknown until apply, and they are only values here.
 resource "aws_vpc_security_group_ingress_rule" "from_app" {
-  for_each                     = toset(var.allowed_sg_ids)
+  count                        = length(var.allowed_sg_ids)
   security_group_id            = aws_security_group.db.id
-  referenced_security_group_id = each.value
+  referenced_security_group_id = var.allowed_sg_ids[count.index]
   from_port                    = 5432
   to_port                      = 5432
   ip_protocol                  = "tcp"
