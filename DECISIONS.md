@@ -24,7 +24,8 @@ that calls AWS has its own IAM role, linked through EKS Pod Identity.
 5. **Two NGINX controllers.** Admin traffic never shares a controller with public traffic.
 
 6. **Docker Hub images with explicit tags.** The assignment provides Docker Hub. Images are referenced
-   but not built or pushed for this submission. Cost: tags are mutable. Digest pinning and signing are next steps.
+   but not pushed for this submission. The CI images job builds them only to scan. Cost: tags are mutable.
+   Digest pinning and signing are next steps.
 
 7. **Five services, one chart, one ApplicationSet.** One template, one list entry per service.
 
@@ -67,22 +68,22 @@ that calls AWS has its own IAM role, linked through EKS Pod Identity.
 - Region ap-south-1 for data residency, ap-south-2 for disaster recovery. RBI and client rules to be confirmed.
 - Customers use API keys. No third-party identity provider is in scope for the API.
 
-## Known gaps (state these first in the interview)
+## Known gaps
 - Nothing has been applied to AWS or a cluster.
-- Staging and prod plans have not been run. Only the dev offline plan passed.
+- Offline plans pass for dev, staging, and prod. No real plan has been run against AWS.
 - Offline plans do not prove that AWS accepts each value or evaluates IAM policies.
-- promtool, the Trivy scan, and the runbook link check run in CI only, not yet passing.
+- promtool, the Trivy scan, and the runbook link check are defined in CI and have not yet been run.
 - The ALB Ingress files contain REPLACE_* placeholders for the certificate and WAF ARNs.
 - The health check uses port 10254 on the NGINX pods. This is the most likely first-run problem.
 - The alb-oidc-secret for Admin Console login does not exist. External Secrets is a next step.
 - Alertmanager receivers (PagerDuty, Slack) are not configured.
 - Grafana is reached by port-forward, not through an SSO-protected ALB.
-- Loki is not deployed. Its bucket exists.
-- The EBS CSI policy is broader than the official one.
+- Loki is not deployed. Its S3 bucket is provisioned.
+- The EBS CSI policy is broader than the official one. It will be tightened to the official tag conditions.
 - Karpenter, DocumentDB, Redis, and the Video KYC worker are next steps.
 - Staging and prod values files for the services are not written. Only Terraform tfvars exist for those environments.
 - RTO (1 hour) and RPO (5 minutes) are targets, not tested values.
-- Checkov runs in soft-fail mode. Each finding must be fixed or accepted with a reason.
+- Checkov runs in soft-fail mode. Findings are recorded in docs/validation-log.md.
 
 ## Next steps
 - Staging and prod values for all five services.
@@ -93,5 +94,6 @@ that calls AWS has its own IAM role, linked through EKS Pod Identity.
 - Digest pinning and image signing.
 - Network Firewall with a domain allowlist.
 - External synthetic checks from several regions.
-- Measured disaster-recovery drills before any RTO or RPO is promised.
-- Video KYC worker and ClickHouse for MIS reporting.
+- Measured DR drills to validate the RTO and RPO targets.
+
+Out of scope: Video KYC worker and ClickHouse MIS reporting.
