@@ -1,0 +1,52 @@
+# Purpose: feeds synthetic traffic into the rules and checks that alerts fire or stay quiet as expected.
+# Run with promtool in CI (ci.yml). The rule file must be extracted to build/rules first.
+rule_files:
+  - ../../build/rules/vh-slo-and-symptoms.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Sustained 10% errors for 80 minutes must fire the fast-burn page.
+  - interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="500"}'
+        values: '0+10x90'
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="200"}'
+        values: '0+90x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: SubmitAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: availability
+              namespace: verifyhub
+              ingress: verifyhub-api
+
+  # No errors must fire nothing.
+  - interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="500"}'
+        values: '0+0x90'
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="200"}'
+        values: '0+90x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: SubmitAvailabilityFastBurn
+        exp_alerts: []
+
+  # Sustained 10% errors for 35 minutes must fire the elevated-5xx ticket.
+  - interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="500"}'
+        values: '0+10x40'
+      - series: 'nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status="200"}'
+        values: '0+90x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: NginxHigh5xxRate
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              namespace: verifyhub
+              ingress: verifyhub-api

@@ -1,0 +1,113 @@
+# Purpose: turns nginx counters into error ratios and latency, then alerts on them.
+#   burn-rate: page when the 28-day error budget is spent too fast
+#   symptom:   ticket when one signal stays bad for a while
+# Every alert links to its runbook.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vh-slo-and-symptoms
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: vh.api.slo
+      interval: 30s
+      rules:
+        # 5xx divided by all non-4xx. Client errors do not count against us.
+        - record: vh:api:error_ratio:rate5m
+          expr: |
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status=~"5.."}[5m]))
+            /
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status!~"4.."}[5m]))
+        - record: vh:api:error_ratio:rate30m
+          expr: |
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status=~"5.."}[30m]))
+            /
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status!~"4.."}[30m]))
+        - record: vh:api:error_ratio:rate1h
+          expr: |
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status=~"5.."}[1h]))
+            /
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status!~"4.."}[1h]))
+        - record: vh:api:error_ratio:rate6h
+          expr: |
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status=~"5.."}[6h]))
+            /
+            sum by (namespace, ingress) (rate(nginx_ingress_controller_requests{namespace="verifyhub",ingress="verifyhub-api",status!~"4.."}[6h]))
+
+        # Page: 14.4x burn over 1h, confirmed over 5m. Spends 2% of the 30-day budget in one hour.
+        # A 99.9% SLO leaves a 0.001 budget, so the threshold is 14.4 * 0.001.
+        - alert: SubmitAvailabilityFastBurn
+          expr: |
+            vh:api:error_ratio:rate1h > (14.4 * 0.001)
+            and
+            vh:api:error_ratio:rate5m > (14.4 * 0.001)
+          for: 2m
+          labels:
+            severity: page
+            slo: availability
+          annotations:
+            summary: "API availability burning error budget at 14.4x"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/slo-burn-submit.md"
+
+        # Ticket: 6x burn over 6h, confirmed over 30m. Spends 5% of the budget in six hours.
+        - alert: SubmitAvailabilitySlowBurn
+          expr: |
+            vh:api:error_ratio:rate6h > (6 * 0.001)
+            and
+            vh:api:error_ratio:rate30m > (6 * 0.001)
+          for: 15m
+          labels:
+            severity: ticket
+            slo: availability
+          annotations:
+            summary: "API availability slowly burning error budget"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/slo-burn-submit.md"
+
+    - name: vh.api.symptoms
+      interval: 30s
+      rules:
+        - record: vh:api:latency_p95:rate5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, namespace, ingress) (
+                rate(nginx_ingress_controller_request_duration_seconds_bucket{namespace="verifyhub",ingress="verifyhub-api"}[5m])
+              )
+            )
+
+        - alert: NginxHigh5xxRate
+          expr: vh:api:error_ratio:rate5m > 0.05
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "More than 5% of API responses are 5xx for 10 minutes"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/nginx-5xx-elevated.md"
+
+        - alert: NginxLatencyP95High
+          expr: vh:api:latency_p95:rate5m > 0.8
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "API p95 latency above 800 ms for 15 minutes"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/nginx-latency-high.md"
+
+        - alert: UptimeProbeFailing
+          expr: probe_success{job="blackbox-https"} == 0
+          for: 3m
+          labels:
+            severity: page
+          annotations:
+            summary: "Public health endpoint failing from inside the cluster for 3 minutes"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/uptime-probe-failing.md"
+
+        - alert: IngressNginxAbsent
+          expr: absent(up{job=~".*ingress-nginx.*"})
+          for: 5m
+          labels:
+            severity: page
+          annotations:
+            summary: "ingress-nginx metrics missing; status and latency signals are blind"
+            runbook_url: "https://github.com/manju65char/verifyhub-infra/blob/main/docs/runbooks/ingress-nginx-absent.md"

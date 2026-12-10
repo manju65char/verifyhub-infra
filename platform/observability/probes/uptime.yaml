@@ -1,0 +1,45 @@
+# Purpose: checks the public health endpoints every 30 seconds through the blackbox exporter.
+# These run inside the cluster, so they show reachability from the cluster, not from customers.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: uptime-api
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: blackbox-https
+  interval: 30s
+  scrapeTimeout: 10s
+  module: http_2xx
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://api.dev.verifyhub.example.com/healthz
+      labels:
+        service: api-gateway
+        journey: submit
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: uptime-dashboard
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: blackbox-https
+  interval: 30s
+  scrapeTimeout: 10s
+  module: http_2xx
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://dashboard.dev.verifyhub.example.com/healthz
+      labels:
+        service: dashboard
+        journey: view

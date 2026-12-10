@@ -1,0 +1,21 @@
+# Purpose: deploys the internal ALB Ingress for Admin Console.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: edge-internal
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/manju65char/verifyhub-infra.git
+    targetRevision: main
+    path: platform/edge/internal
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ingress-nginx-internal
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

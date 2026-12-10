@@ -1,0 +1,23 @@
+# Purpose: deploys SLO rules, uptime probes, and the dashboard. Needs the Prometheus CRDs from wave 2.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: verifyhub-observability
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/manju65char/verifyhub-infra.git
+    targetRevision: main
+    path: platform/observability
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

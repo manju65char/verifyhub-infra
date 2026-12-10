@@ -1,0 +1,45 @@
+# Purpose: one ApplicationSet creates one Argo CD app per service from a list.
+# Adding a service means one list entry and one values file.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: verifyhub-services
+  namespace: argocd
+spec:
+  goTemplate: false
+  generators:
+    - list:
+        elements:
+          - service: api-gateway
+            release: verifyhub-api
+          - service: verification-worker
+            release: verifyhub-worker
+          - service: document-service
+            release: verifyhub-document
+          - service: dashboard
+            release: verifyhub-dashboard
+          - service: admin-console
+            release: verifyhub-admin
+  template:
+    metadata:
+      name: "{{release}}"
+      namespace: argocd
+      annotations:
+        argocd.argoproj.io/sync-wave: "3"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/manju65char/verifyhub-infra.git
+        targetRevision: main
+        path: platform/charts/service
+        helm:
+          releaseName: "{{release}}"
+          valueFiles:
+            - "../../values/dev/{{service}}.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: verifyhub
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

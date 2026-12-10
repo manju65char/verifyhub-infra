@@ -1,0 +1,53 @@
+# Purpose: Grafana dashboard for the API. Loads automatically through the Grafana sidecar.
+# The first panel answers the key question: is the error budget healthy?
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-api-overview
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  api-overview.json: |
+    {
+      "title": "VerifyHub API Overview",
+      "uid": "vh-api-overview",
+      "schemaVersion": 39,
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "type": "stat",
+          "title": "Error budget remaining (28 days)",
+          "gridPos": { "x": 0, "y": 0, "w": 8, "h": 6 },
+          "targets": [{ "refId": "A", "expr": "1 - (sum(increase(nginx_ingress_controller_requests{namespace=\"verifyhub\",ingress=\"verifyhub-api\",status=~\"5..\"}[28d])) / (sum(increase(nginx_ingress_controller_requests{namespace=\"verifyhub\",ingress=\"verifyhub-api\",status!~\"4..\"}[28d])) * 0.001))" }]
+        },
+        {
+          "type": "stat",
+          "title": "Availability (5 minutes)",
+          "gridPos": { "x": 8, "y": 0, "w": 8, "h": 6 },
+          "targets": [{ "refId": "A", "expr": "1 - vh:api:error_ratio:rate5m" }]
+        },
+        {
+          "type": "stat",
+          "title": "Uptime probe (30 days)",
+          "gridPos": { "x": 16, "y": 0, "w": 8, "h": 6 },
+          "targets": [{ "refId": "A", "expr": "avg_over_time(probe_success{job=\"blackbox-https\",service=\"api-gateway\"}[30d])" }]
+        },
+        {
+          "type": "timeseries",
+          "title": "Status codes by class",
+          "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
+          "targets": [{ "refId": "A", "legendFormat": "{{status}}", "expr": "sum by (status) (rate(nginx_ingress_controller_requests{namespace=\"verifyhub\",ingress=\"verifyhub-api\"}[5m]))" }]
+        },
+        {
+          "type": "timeseries",
+          "title": "Latency p50, p95, p99",
+          "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
+          "targets": [
+            { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(nginx_ingress_controller_request_duration_seconds_bucket{namespace=\"verifyhub\",ingress=\"verifyhub-api\"}[5m])))" },
+            { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(nginx_ingress_controller_request_duration_seconds_bucket{namespace=\"verifyhub\",ingress=\"verifyhub-api\"}[5m])))" },
+            { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(nginx_ingress_controller_request_duration_seconds_bucket{namespace=\"verifyhub\",ingress=\"verifyhub-api\"}[5m])))" }
+          ]
+        }
+      ]
+    }

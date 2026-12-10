@@ -1,0 +1,20 @@
+# Purpose: the single application that loads every child app in platform/argocd/apps/dev.
+# Applied once by hand. After that, Git drives everything.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/manju65char/verifyhub-infra.git
+    targetRevision: main
+    path: platform/argocd/apps/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,40 @@
+# Purpose: the public NGINX controller. Serves the API and Dashboard routes and exposes
+# per-ingress status and latency metrics that the SLOs use.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ingress-nginx
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes.github.io/ingress-nginx
+    chart: ingress-nginx
+    targetRevision: 4.11.3
+    helm:
+      values: |
+        controller:
+          electionID: ingress-nginx-leader
+          ingressClassResource:
+            name: nginx
+            controllerValue: k8s.io/ingress-nginx
+            default: false
+          service:
+            type: ClusterIP
+          metrics:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+              additionalLabels:
+                release: kube-prometheus-stack
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ingress-nginx
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

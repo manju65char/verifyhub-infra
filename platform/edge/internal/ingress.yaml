@@ -1,0 +1,29 @@
+# Purpose: internal ALB for Admin Console. No public listener, and OIDC login is required
+# before any request reaches the controller.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: edge-internal
+  namespace: ingress-nginx-internal
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: REPLACE_CERTIFICATE_ARN_FROM_TERRAFORM
+    alb.ingress.kubernetes.io/auth-type: oidc
+    alb.ingress.kubernetes.io/auth-idp-oidc: '{"Issuer":"https://idp.example.com","AuthorizationEndpoint":"https://idp.example.com/authorize","TokenEndpoint":"https://idp.example.com/token","UserInfoEndpoint":"https://idp.example.com/userinfo","SecretName":"alb-oidc-secret"}'
+    alb.ingress.kubernetes.io/healthcheck-port: "10254"
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  ingressClassName: alb
+  rules:
+    - host: admin.internal.dev.verifyhub.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ingress-nginx-internal-controller
+                port:
+                  number: 80
