@@ -7,3 +7,4 @@ tfplan
 build/
 .env
 *.pem
+terraform/modules/**/.terraform.lock.hcl
