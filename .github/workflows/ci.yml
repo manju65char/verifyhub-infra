@@ -1,0 +1,78 @@
+# Purpose: every pull request runs these checks with no AWS access.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - uses: terraform-linters/setup-tflint@v4
+      - name: Install Checkov
+        run: pip install checkov
+      - name: Format, validate, module tests, lint, scan
+        run: bash scripts/validate.sh
+
+  platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+      - name: Lint and render every service values file
+        run: |
+          for s in api-gateway verification-worker document-service dashboard admin-console; do
+            helm lint platform/charts/service -f platform/values/dev/$s.yaml
+            helm template verifyhub-test platform/charts/service -f platform/values/dev/$s.yaml > /dev/null
+          done
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+      - name: Extract PrometheusRule groups
+        run: |
+          mkdir -p build/rules
+          yq '{"groups": .spec.groups}' platform/observability/rules/vh-slo-and-symptoms.yaml > build/rules/vh-slo-and-symptoms.yaml
+      - name: promtool check and unit tests
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v2.54.1 check rules build/rules/vh-slo-and-symptoms.yaml
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v2.54.1 test rules tests/observability/alerts.test.yaml
+      - name: Every runbook link resolves to a file
+        run: |
+          grep -rho 'docs/runbooks/[a-z0-9-]*\.md' platform terraform | sort -u | while read -r p; do
+            test -f "$p" || { echo "missing $p"; exit 1; }
+          done
+
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [api-gateway, verification-worker, document-service, dashboard, admin-console]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image for scanning (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          load: true
+          tags: local/${{ matrix.service }}:ci
+      - name: Scan for critical and high CVEs with a fix available
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: local/${{ matrix.service }}:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
