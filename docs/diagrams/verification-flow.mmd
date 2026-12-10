@@ -1,0 +1,40 @@
+%% Purpose: one verification from request to result, including the document upload.
+sequenceDiagram
+  autonumber
+  participant C as Client system
+  participant ALB as WAF and public ALB
+  participant NX as ingress-nginx
+  participant API as verifyhub-api
+  participant DB as RDS PostgreSQL
+  participant DOC as verifyhub-document
+  participant S3 as S3 documents (SSE-KMS)
+  participant Q as SQS jobs queue
+  participant W as verifyhub-worker
+  participant DL as DLQ
+
+  C->>ALB: POST /verifications (HTTPS, API key)
+  ALB->>NX: Forward after WAF checks
+  NX->>API: Route by host, record status and latency
+  API->>DB: Insert verification with status pending
+  API-->>C: 201 with verification id
+
+  C->>NX: POST /verifications/ID/documents (HTTPS, API key)
+  NX->>API: Forward
+  API->>DOC: Request presigned URLs (cluster internal)
+  DOC-->>API: Presigned PUT URLs, 5 minutes, one key each
+  API-->>C: Upload URLs
+  C->>S3: PUT ID document and selfie (HTTPS, SSE-KMS)
+
+  C->>NX: POST /verifications/ID/submit (HTTPS, API key)
+  NX->>API: Forward
+  API->>Q: SendMessage with verification id and trace id
+  Q->>W: Receive (visibility timeout 300 s)
+  W->>S3: GetObject under documents/ (Pod Identity role)
+  W->>DB: Write result if still pending (idempotent)
+  W->>Q: DeleteMessage on success
+  Q-->>DL: After 5 failed receives
+
+  C->>NX: GET /verifications/ID (poll)
+  NX->>API: Forward
+  API->>DB: Read result
+  API-->>C: 200 with result and confidence

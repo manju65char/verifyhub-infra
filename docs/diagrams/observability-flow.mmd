@@ -1,0 +1,13 @@
+%% Purpose: how signals become alerts and dashboards.
+flowchart LR
+  traffic["Client traffic"] --> nx["ingress-nginx metrics (status, latency per ingress)"]
+  probe["Probe CRD (public /healthz)"] --> bb["Blackbox exporter"]
+  nx --> prom["Prometheus (30 days)"]
+  bb --> prom
+  prom --> rules["Recording rules (error ratio, p95)"]
+  rules --> alerts["Burn-rate and symptom alerts"]
+  alerts --> am["Alertmanager"]
+  am -->|"severity page"| pd["PagerDuty (next step)"]
+  am -->|"severity ticket"| slack["Slack (next step)"]
+  prom --> graf["Grafana dashboard vh-api-overview"]
+  cw["CloudWatch: SQS age, DLQ, RDS"] --> sns["SNS topic"]

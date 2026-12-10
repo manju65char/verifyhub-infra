@@ -1,0 +1,49 @@
+%% Purpose: where each component runs, and the path a request takes into the platform.
+flowchart TB
+  client["Client system (API key)"]
+  ops["Ops and RM users (VPN)"]
+  dns["Route 53 (dev.verifyhub.example.com)"]
+  waf["AWS WAF (managed rules, rate limit)"]
+  alb["Public ALB, HTTPS 443"]
+  ialb["Internal ALB, OIDC login"]
+
+  client --> dns --> waf --> alb
+  ops --> ialb
+
+  subgraph vpc["VPC vh-dev, three AZs"]
+    subgraph app["Private app subnets"]
+      subgraph eks["EKS vh-dev-eks"]
+        nx["ingress-nginx (public)"]
+        nxi["ingress-nginx-internal"]
+        api["verifyhub-api"]
+        doc["verifyhub-document (internal only)"]
+        dash["verifyhub-dashboard"]
+        adm["verifyhub-admin"]
+        wrk["verifyhub-worker (KEDA)"]
+        obs["Prometheus, Alertmanager, Grafana, blackbox"]
+      end
+    end
+    subgraph data["Private data subnets, no default route"]
+      rds[("RDS PostgreSQL Multi-AZ")]
+    end
+  end
+
+  alb --> nx
+  ialb --> nxi
+  nx --> api
+  nx --> dash
+  nxi --> adm
+  adm --> api
+  dash --> api
+  api --> doc
+  api --> sqs[["SQS jobs queue and DLQ"]]
+  api --> rds
+  wrk --> sqs
+  wrk --> rds
+  doc --> s3[("S3 documents, SSE-KMS")]
+  wrk --> s3
+  obs -.->|"scrapes"| nx
+  obs -.->|"scrapes"| nxi
+  sqs -.-> cw["CloudWatch alarms"]
+  rds -.-> cw
+  cw --> sns["SNS alerts"]

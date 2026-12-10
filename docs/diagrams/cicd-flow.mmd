@@ -1,0 +1,15 @@
+%% Purpose: how a change moves from a pull request to the cluster.
+flowchart LR
+  pr["Engineer opens pull request"] --> ci
+  subgraph ci["ci.yml on every pull request"]
+    fmt["fmt, validate, module tests"] --> lint["tflint and checkov"]
+    lint --> helm["helm lint and template"]
+    helm --> prom["promtool check and unit tests"]
+    prom --> links["Runbook links resolve"]
+  end
+  ci --> review{"Reviewer approves"}
+  review --> merge["Merge to main"]
+  merge --> plan["deploy.yml: saved plan (read-only role)"]
+  plan --> gate{"GitHub environment approval"}
+  gate --> apply["Apply saved plan (apply role via OIDC)"]
+  merge --> argo["Argo CD syncs platform/ from Git"]
