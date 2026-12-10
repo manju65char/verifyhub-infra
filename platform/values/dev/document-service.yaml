@@ -1,0 +1,17 @@
+# Purpose: dev values for the Document Service (release verifyhub-document).
+# Cluster-internal only. The API calls it to create presigned upload URLs. No public Ingress.
+image:
+  repository: manjunathachar/document-service
+  tag: "0.0.1"
+port: 8080
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPU: 70
+ingress:
+  enabled: false
+env:
+  DOCUMENTS_BUCKET: vh-dev-documents-111111111111
+  PRESIGN_TTL_SECONDS: "300"
+  LOG_FORMAT: json

@@ -1,0 +1,39 @@
+# Purpose: defaults for every service. Each service overrides only what differs in platform/values/dev/<service>.yaml.
+image:
+  repository: ""          # Docker Hub repository, for example manjunathachar/api-gateway
+  tag: ""                 # explicit version tag, never "latest"
+port: 8080                # 0 means the container has no HTTP port
+replicas: 2               # used only when HPA and KEDA are both off
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+probes:
+  enabled: true           # false for the Worker
+health:
+  liveness: /healthz      # assumption, see docs/app-contract.md
+  readiness: /readyz
+service:
+  enabled: true           # false for the Worker
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPU: 70
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 20
+  queueUrl: ""
+  queueLength: "5"        # target messages per replica
+  region: ap-south-1
+ingress:
+  enabled: false
+  host: ""
+  className: nginx        # nginx = public controller, nginx-internal = admin controller
+pdb:
+  minAvailable: 1
+nodeSelector: {}
+env: {}                   # non-secret environment variables

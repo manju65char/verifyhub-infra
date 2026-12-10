@@ -1,0 +1,21 @@
+# Purpose: dev values for the API Gateway (release verifyhub-api).
+# Accepts verification requests, writes records to RDS, queues jobs, and asks the Document Service for upload URLs.
+image:
+  repository: manjunathachar/api-gateway
+  tag: "0.0.1"
+port: 8080
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPU: 70
+ingress:
+  enabled: true
+  host: api.dev.verifyhub.example.com
+  className: nginx
+env:
+  QUEUE_URL: https://sqs.ap-south-1.amazonaws.com/111111111111/vh-dev-verification-jobs
+  DOCUMENT_SERVICE_URL: http://verifyhub-document.verifyhub.svc.cluster.local
+  DB_HOST: vh-dev-pg.example.ap-south-1.rds.amazonaws.com
+  DB_NAME: verifyhub
+  LOG_FORMAT: json

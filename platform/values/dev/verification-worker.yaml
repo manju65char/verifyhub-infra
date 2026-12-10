@@ -1,0 +1,26 @@
+# Purpose: dev values for the Verification Worker (release verifyhub-worker).
+# No HTTP server, so probes, Service, and Ingress are off. KEDA scales it on queue depth.
+image:
+  repository: manjunathachar/verification-worker
+  tag: "0.0.1"
+port: 0
+probes:
+  enabled: false
+service:
+  enabled: false
+ingress:
+  enabled: false
+pdb:
+  minAvailable: 0          # KEDA may run a single pod, so there is no drain headroom to protect
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 20          # capped by the database connection budget, not by CPU
+  queueUrl: https://sqs.ap-south-1.amazonaws.com/111111111111/vh-dev-verification-jobs
+  queueLength: "5"
+  region: ap-south-1
+env:
+  QUEUE_URL: https://sqs.ap-south-1.amazonaws.com/111111111111/vh-dev-verification-jobs
+  DOCUMENTS_BUCKET: vh-dev-documents-111111111111
+  DB_HOST: vh-dev-pg.example.ap-south-1.rds.amazonaws.com
+  DB_NAME: verifyhub

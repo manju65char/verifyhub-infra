@@ -1,0 +1,14 @@
+# Purpose: dev values for the Admin Console (release verifyhub-admin).
+# Internal only. Served through the internal controller and the internal ALB, with OIDC login.
+image:
+  repository: manjunathachar/admin-console
+  tag: "0.0.1"
+port: 8080
+replicas: 2
+ingress:
+  enabled: true
+  host: admin.internal.dev.verifyhub.example.com
+  className: nginx-internal
+env:
+  API_BASE_URL: http://verifyhub-api.verifyhub.svc.cluster.local
+  LOG_FORMAT: json

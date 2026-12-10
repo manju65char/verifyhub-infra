@@ -1,0 +1,18 @@
+# Purpose: dev values for the Customer Dashboard (release verifyhub-dashboard).
+# Public and read-only. It calls the API and has no AWS permissions.
+image:
+  repository: manjunathachar/dashboard
+  tag: "0.0.1"
+port: 8080
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPU: 70
+ingress:
+  enabled: true
+  host: dashboard.dev.verifyhub.example.com
+  className: nginx
+env:
+  API_BASE_URL: https://api.dev.verifyhub.example.com
+  LOG_FORMAT: json

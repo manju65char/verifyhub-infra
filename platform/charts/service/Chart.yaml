@@ -1,0 +1,5 @@
+# Purpose: identity of the one chart all five VerifyHub services use.
+apiVersion: v2
+name: service
+version: 0.1.0
+description: One reusable chart for all VerifyHub services
