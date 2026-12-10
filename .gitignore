@@ -1,0 +1,9 @@
+# Purpose: keep local state, plans, generated files, and secrets out of Git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+build/
+.env
+*.pem

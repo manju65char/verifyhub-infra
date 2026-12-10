@@ -1,0 +1,9 @@
+# Purpose: force LF line endings so scripts and YAML work on Linux CI and in Git Bash.
+*.sh text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.tf text eol=lf
+*.tfvars text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.mmd text eol=lf
